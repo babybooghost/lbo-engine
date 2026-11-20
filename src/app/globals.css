@@ -1,0 +1,198 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: custom (by request: terminal dark on zinc)
+ * paper: oklch(0.141 0.005 286) · accent: oklch(0.74 0.14 252) · display: IBM Plex Sans · body: IBM Plex Sans
+ * nav: top bar with the deal name, headline returns and export · signature: the tie-out strip, the model's integrity checks always on screen · states: balanced, warning, failed, equity wiped out, exporting, export failed
+ * axes: zinc-dark/plex/input-blue · posture: dense workbench · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V3 · weakest: V, a dark data tool is a familiar frame; the colour roles are taken from the banker's spreadsheet convention (blue = an input you may change) instead of a neon accent */
+/* waive 64 · mono is the material here: every figure is tabular data read down a column, labels stay in the sans */
+/* avoid-ai-design-ignore: SD2 SD4m SD8 · the brief asks for a terminal-dark zinc ground, mono tabular numerals and emerald, crimson and amber as status colours */
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* Every colour and face in the app resolves to one of these tokens. */
+@theme inline {
+  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, "SF Mono", monospace;
+  --font-heading: var(--font-sans);
+
+  /* Fixed type scale, ratio about 1.15, sized for dense tables. */
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.125rem;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 0.9375rem;
+  --text-base--line-height: 1.4rem;
+  --text-lg: 1.0625rem;
+  --text-lg--line-height: 1.5rem;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.625rem;
+  --text-2xl: 1.4375rem;
+  --text-2xl--line-height: 1.75rem;
+
+  /* Surfaces */
+  --color-ground: var(--color-zinc-950);
+  --color-panel: oklch(0.178 0.005 286);
+  --color-raised: oklch(0.225 0.006 286);
+  --color-line: color-mix(in oklab, var(--color-zinc-800) 60%, transparent);
+  --color-line-strong: var(--color-zinc-700);
+
+  /* Ink */
+  --color-ink: var(--color-zinc-100);
+  --color-ink-muted: var(--color-zinc-400);
+  --color-ink-faint: oklch(0.64 0.014 286);
+
+  /* Roles. Blue marks a hardcoded input you can change, as in a banker's spreadsheet. */
+  --color-entry: oklch(0.74 0.14 252);
+  --color-entry-soft: color-mix(in oklab, oklch(0.74 0.14 252) 14%, transparent);
+  --color-pos: var(--color-emerald-400);
+  --color-neg: oklch(0.68 0.2 17);
+  --color-warn: var(--color-amber-400);
+  --color-focus: var(--color-zinc-100);
+
+  /* Heatmap poles and neutral midpoint (diverging around the hurdle rate). */
+  --color-heat-pos: var(--color-emerald-500);
+  --color-heat-neg: oklch(0.6 0.21 17);
+  --color-heat-mid: oklch(0.27 0.006 286);
+
+  /* Capital structure ramp: one hue, ordered by seniority (senior is lightest). */
+  --color-tranche-1: oklch(0.86 0.035 215);
+  --color-tranche-2: oklch(0.7 0.05 215);
+  --color-tranche-3: oklch(0.54 0.055 215);
+  --color-tranche-4: oklch(0.4 0.05 215);
+
+  --radius-sm: 0.1875rem;
+  --radius-md: 0.25rem;
+  --radius-lg: 0.375rem;
+  --radius-xl: 0.5rem;
+
+  --dur-micro: 120ms;
+  --dur-short: 180ms;
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+
+  /* shadcn/ui semantic names, pointed at the tokens above. */
+  --color-background: var(--color-ground);
+  --color-foreground: var(--color-ink);
+  --color-card: var(--color-panel);
+  --color-card-foreground: var(--color-ink);
+  --color-popover: var(--color-raised);
+  --color-popover-foreground: var(--color-ink);
+  --color-primary: var(--color-entry);
+  --color-primary-foreground: var(--color-zinc-950);
+  --color-secondary: var(--color-raised);
+  --color-secondary-foreground: var(--color-ink);
+  --color-muted: var(--color-raised);
+  --color-muted-foreground: var(--color-ink-muted);
+  --color-accent: var(--color-raised);
+  --color-accent-foreground: var(--color-ink);
+  --color-destructive: var(--color-neg);
+  --color-border: var(--color-line);
+  --color-input: var(--color-line-strong);
+  --color-ring: var(--color-focus);
+}
+
+:root {
+  color-scheme: dark;
+  --radius: 0.375rem;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html,
+  body {
+    overflow-x: clip;
+  }
+  html {
+    @apply font-sans;
+    scrollbar-color: var(--color-line-strong) var(--color-ground);
+  }
+  body {
+    @apply bg-ground text-ink text-sm antialiased;
+    font-feature-settings: "ss01", "zero";
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--color-entry) 30%, transparent);
+  }
+  /* Focus shows instantly, on everything interactive. */
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+    transition: none;
+  }
+  h1,
+  h2,
+  h3 {
+    overflow-wrap: break-word;
+    min-width: 0;
+    text-wrap: balance;
+  }
+  /* Pressed and disabled states for every control, including the plain buttons outside the UI kit. */
+  button:active:not(:disabled) {
+    filter: brightness(1.18);
+  }
+  button:disabled,
+  input:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    appearance: none;
+  }
+}
+
+@layer components {
+  /* A figure: tabular mono numerals, right aligned in tables. */
+  .fig {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+  }
+
+  /* Statement tables: sticky header row and a pinned label column. */
+  .ledger {
+    border-collapse: separate;
+    border-spacing: 0;
+    width: 100%;
+  }
+  .ledger thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--color-panel);
+    border-bottom: 1px solid var(--color-line-strong);
+  }
+  .ledger th[scope="row"],
+  .ledger thead th:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--color-panel);
+  }
+  .ledger thead th:first-child {
+    z-index: 3;
+  }
+  .ledger tbody tr:hover > * {
+    background: var(--color-raised);
+  }
+  .ledger td,
+  .ledger th {
+    transition: background-color var(--dur-micro) linear;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
