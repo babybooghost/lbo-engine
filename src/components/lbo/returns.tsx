@@ -15,7 +15,7 @@ interface Step {
 }
 
 /** Entry equity to exit equity, split into the three sources of return and the fees paid. */
-function Bridge({ m }: { m: Model }) {
+export function Bridge({ m }: { m: Model }) {
   const b = m.bridge;
   const steps: Step[] = [];
   let run = b.entryEquity;
@@ -31,21 +31,29 @@ function Bridge({ m }: { m: Model }) {
   }
   steps.push({ label: "Sponsor equity at exit", value: b.exitEquity, kind: "total", from: 0, to: b.exitEquity });
 
+  // Each driver's share of the value created before fees, the figure an investment memo quotes.
+  const gross = b.ebitdaGrowth + b.multipleExpansion + b.debtPaydown;
+  const share = (s: Step) =>
+    s.kind === "delta" && s.label !== "Fees and exit costs" && gross > 1e-9 ? fmtPct(s.value / gross, 0) : "";
+
   const lo = Math.min(0, ...steps.flatMap((s) => [s.from, s.to]));
   const hi = Math.max(1e-9, ...steps.flatMap((s) => [s.from, s.to]));
   const pos = (v: number) => ((v - lo) / (hi - lo)) * 100;
 
   return (
-    <figure className="rounded-lg border border-line bg-panel p-3">
-      <figcaption className="mb-2 text-sm font-medium text-ink">Where the return comes from</figcaption>
-      <ul className="space-y-1">
+    <figure className="rounded-lg bg-panel p-4">
+      <figcaption className="mb-4 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <span className="text-sm font-medium text-ink">Where the return comes from</span>
+        <span className="text-xs text-ink-muted">$ millions, and share of value created before fees</span>
+      </figcaption>
+      <ul className="space-y-2">
         {steps.map((s) => {
           const left = pos(Math.min(s.from, s.to));
           const width = Math.max(pos(Math.max(s.from, s.to)) - left, 0.4);
           return (
-            <li key={s.label} className="grid grid-cols-[9.5rem_minmax(0,1fr)_4.5rem] items-center gap-3 text-xs">
+            <li key={s.label} className="grid grid-cols-[10.5rem_minmax(0,1fr)_5rem_2.75rem] items-center gap-3 text-xs">
               <span className={cn("truncate", s.kind === "total" ? "font-medium text-ink" : "text-ink-muted")}>{s.label}</span>
-              <span className="relative block h-4">
+              <span className="relative block h-5">
                 <span aria-hidden className="absolute inset-y-0 w-px bg-line-strong" style={{ left: `${pos(0)}%` }} />
                 <span
                   aria-hidden
@@ -60,6 +68,7 @@ function Bridge({ m }: { m: Model }) {
                 {s.kind === "delta" && s.value > 0 ? "+" : ""}
                 {fmtMoney(s.value)}
               </span>
+              <span className="fig text-right text-ink-muted">{share(s)}</span>
             </li>
           );
         })}
@@ -101,7 +110,7 @@ export const ReturnsView = memo(function ReturnsView({ m }: { m: Model }) {
         </p>
       ) : null}
       <div className="grid gap-3 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-        <div className="rounded-lg border border-line bg-panel p-3">
+        <div className="rounded-lg bg-panel p-4">
           <div className="grid grid-cols-2 gap-3 border-b border-line pb-3">
             <div>
               <div className="text-xs text-ink-muted">Internal rate of return</div>
@@ -133,7 +142,7 @@ export const ReturnsView = memo(function ReturnsView({ m }: { m: Model }) {
         </div>
         <Bridge m={m} />
       </div>
-      <div className="overflow-x-auto rounded-lg border border-line bg-panel">
+      <div className="overflow-x-auto rounded-lg bg-panel">
         <StatementTable
           caption="Exit value and returns by exit year"
           columns={exits.map((e) => `Yr ${e.year}`)}

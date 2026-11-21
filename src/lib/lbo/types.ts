@@ -2,6 +2,9 @@
 
 export const YEARS = 5;
 export type PerYear = [number, number, number, number, number];
+/** One value per scenario: base, upside, downside. */
+export type PerScenario = [number, number, number];
+export const SCENARIOS = ["Base", "Upside", "Downside"] as const;
 
 export interface Assumptions {
   dealName: string;
@@ -32,6 +35,7 @@ export interface Assumptions {
   notesTurns: number;
   notesCoupon: number;
   notesMaturity: number;
+  notesPikPct: number; // share of the notes coupon paid in kind and added to principal
   leverageAdj: number; // turns added to total leverage, spread pro rata (sensitivity lever)
   sofr: PerYear;
   sofrFloor: number;
@@ -45,6 +49,7 @@ export interface Assumptions {
   opexPct: PerYear;
   capexPct: PerYear;
   taxRate: number;
+  nol0: number; // tax losses brought forward at close
   dso: number;
   dio: number;
   dpo: number;
@@ -70,6 +75,12 @@ export interface Assumptions {
   exitEbitdaWeight: number; // 1 = EBITDA multiple only, 0 = FCF multiple only
   exitCostPct: number; // of exit EV
   hurdleIrr: number;
+
+  // Scenarios: adjustments layered on the assumptions above. Index 0 (base) is zero by convention.
+  scenario: number; // 0 base, 1 upside, 2 downside
+  scenGrowth: PerScenario; // added to revenue growth every year
+  scenMargin: PerScenario; // added to EBITDA margin every year (taken out of cost of goods sold)
+  scenRate: PerScenario; // added to SOFR every year
 }
 
 export interface SourcesUses {
@@ -116,11 +127,15 @@ export interface Period {
   intNotes: number;
   cashInterest: number;
   feeAmort: number;
+  pikInterest: number; // non-cash, accretes to the notes
   intIncome: number;
   netInterest: number;
   ebt: number;
   taxes: number;
   netIncome: number;
+  nolAdded: number;
+  nolUsed: number;
+  nol: number; // tax losses carried forward at year end
 
   // Cash flow
   dAr: number;

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { Model, Period } from "@/lib/lbo/types";
 import { fmtMoney, fmtMult, fmtPct } from "@/lib/lbo/format";
 import { cn } from "@/lib/utils";
@@ -6,6 +7,11 @@ import { CapitalChart } from "./capital-chart";
 
 const COLS = ["Close", "Yr 1", "Yr 2", "Yr 3", "Yr 4", "Yr 5"];
 const LTM_COLS = ["LTM", "Yr 1", "Yr 2", "Yr 3", "Yr 4", "Yr 5"];
+
+/** Statement tables sit on the panel surface so the pinned header and label column have a solid backing. */
+function Sheet({ children }: { children: ReactNode }) {
+  return <div className="min-h-full bg-panel">{children}</div>;
+}
 
 type Pick = (p: Period) => number;
 /** Projection years only; the closing column is left blank. */
@@ -33,13 +39,15 @@ export function IncomeStatement({ m }: { m: Model }) {
     { label: "Term loan B", values: flow(m, (x) => -x.intTlb), indent: true },
     { label: "Senior subordinated notes", values: flow(m, (x) => -x.intNotes), indent: true },
     { label: "Amortisation of financing fees", values: flow(m, (x) => -x.feeAmort), indent: true },
+    { label: "Paid-in-kind interest on the notes", values: flow(m, (x) => -x.pikInterest), indent: true },
     { label: "Interest income on cash", values: flow(m, (x) => x.intIncome), indent: true },
     { label: "Net interest expense", values: flow(m, (x) => -x.netInterest), style: "total" },
     { label: "Pre-tax income", values: flow(m, (x) => x.ebt), style: "total" },
     { label: "Taxes", values: flow(m, (x) => -x.taxes) },
     { label: "Net income", values: flow(m, (x) => x.netIncome), style: "total", tone: "sign" },
+    { label: "Tax losses carried forward", values: stock(m, (x) => x.nol), style: "memo" },
   ];
-  return <StatementTable caption="Income statement" columns={LTM_COLS} rows={rows} />;
+  return <Sheet><StatementTable caption="Income statement" columns={LTM_COLS} rows={rows} /></Sheet>;
 }
 
 export function CashFlow({ m }: { m: Model }) {
@@ -49,6 +57,7 @@ export function CashFlow({ m }: { m: Model }) {
     { label: "Depreciation", values: flow(m, (x) => x.depreciation) },
     { label: "Amortisation of intangibles", values: flow(m, (x) => x.amortization) },
     { label: "Amortisation of financing fees", values: flow(m, (x) => x.feeAmort) },
+    { label: "Paid-in-kind interest", values: flow(m, (x) => x.pikInterest) },
     { label: "Change in receivables", values: flow(m, (x) => -x.dAr), indent: true },
     { label: "Change in inventory", values: flow(m, (x) => -x.dInv), indent: true },
     { label: "Change in payables", values: flow(m, (x) => x.dAp), indent: true },
@@ -73,7 +82,7 @@ export function CashFlow({ m }: { m: Model }) {
     { label: "Free cash flow to firm", values: flow(m, (x) => x.fcff), tone: "sign" },
     { label: "Cash flow before financing", values: flow(m, (x) => x.leveredFcf), tone: "sign" },
   ];
-  return <StatementTable caption="Cash flow statement" columns={COLS} rows={rows} />;
+  return <Sheet><StatementTable caption="Cash flow statement" columns={COLS} rows={rows} /></Sheet>;
 }
 
 export function BalanceSheet({ m }: { m: Model }) {
@@ -104,7 +113,7 @@ export function BalanceSheet({ m }: { m: Model }) {
     { label: "Total liabilities and equity", values: stock(m, (x) => x.totalLiabilities + x.totalEquity), style: "total" },
     { label: "Check: assets less liabilities and equity", values: stock(m, (x) => x.balanceCheck), fmt: "check", tone: "check", style: "memo" },
   ];
-  return <StatementTable caption="Balance sheet" columns={COLS} rows={rows} />;
+  return <Sheet><StatementTable caption="Balance sheet" columns={COLS} rows={rows} /></Sheet>;
 }
 
 export function DebtSchedule({ m }: { m: Model }) {
@@ -139,11 +148,12 @@ export function DebtSchedule({ m }: { m: Model }) {
     { label: "Interest rate", values: flow(m, (x) => x.baseRate + a.tlbSpread), fmt: "rate", style: "memo", indent: true },
     { label: "Interest expense", values: flow(m, (x) => x.intTlb), style: "memo", indent: true },
     { kind: "section", label: "Senior subordinated notes" },
-    { label: "Opening balance", values: flow(m, (x) => x.notes + x.notesRepay) },
+    { label: "Opening balance", values: flow(m, (x) => x.notes + x.notesRepay - x.pikInterest) },
+    { label: "Paid-in-kind interest added", values: flow(m, (x) => x.pikInterest) },
     { label: "Repayment at maturity", values: flow(m, (x) => -x.notesRepay) },
     { label: "Closing balance", values: stock(m, (x) => x.notes), style: "total" },
     { label: "Coupon", values: flow(m, () => a.notesCoupon), fmt: "rate", style: "memo", indent: true },
-    { label: "Interest expense", values: flow(m, (x) => x.intNotes), style: "memo", indent: true },
+    { label: "Cash interest expense", values: flow(m, (x) => x.intNotes), style: "memo", indent: true },
     { kind: "section", label: "Credit statistics" },
     { label: "Total debt", values: stock(m, (x) => x.totalDebt), style: "total" },
     { label: "Total debt / EBITDA", values: stock(m, (x) => x.leverage), fmt: "turns" },
@@ -152,10 +162,10 @@ export function DebtSchedule({ m }: { m: Model }) {
     { label: "Solver passes to converge", values: flow(m, (x) => x.iterations), fmt: "int", style: "memo" },
   ];
   return (
-    <div>
+    <Sheet>
       <CapitalChart m={m} />
       <StatementTable caption="Debt schedule" columns={COLS} rows={rows} />
-    </div>
+    </Sheet>
   );
 }
 
@@ -213,7 +223,7 @@ export function SourcesUsesView({ m }: { m: Model }) {
   return (
     <div className="space-y-4 p-3">
       <div className="grid gap-3 lg:grid-cols-2">
-        <div className="overflow-x-auto rounded-lg border border-line bg-panel">
+        <div className="overflow-x-auto rounded-lg bg-panel">
           <SuTable
             title="Sources"
             rows={[
@@ -228,7 +238,7 @@ export function SourcesUsesView({ m }: { m: Model }) {
             total={{ label: "Total sources", value: su.totalSources }}
           />
         </div>
-        <div className="overflow-x-auto rounded-lg border border-line bg-panel">
+        <div className="overflow-x-auto rounded-lg bg-panel">
           <SuTable
             title="Uses"
             rows={[
@@ -250,7 +260,7 @@ export function SourcesUsesView({ m }: { m: Model }) {
             : "The table does not tie."}
         </span>
       </p>
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-2 rounded-lg border border-line bg-panel p-3 md:grid-cols-3">
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-2 rounded-lg bg-panel p-3 md:grid-cols-3">
         {facts.map(([k, v]) => (
           <div key={k}>
             <dt className="text-xs text-ink-muted">{k}</dt>

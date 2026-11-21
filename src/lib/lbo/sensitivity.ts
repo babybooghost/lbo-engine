@@ -67,7 +67,7 @@ export function leverageGrid(a: Assumptions): Grid {
   const base = sourcesAndUses(a).leverage;
   // Row axis is total leverage at close; each row shifts the pro-rata leverage adjustment.
   const adjs = STEPS.map((s) => round(a.leverageAdj + s * LEVERAGE_STEP));
-  const rows = STEPS.map((s) => round(base + s * LEVERAGE_STEP));
+  const rows = STEPS.map((s) => base + s * LEVERAGE_STEP);
   const irr: number[][] = [];
   const moic: number[][] = [];
   for (const adj of adjs) {

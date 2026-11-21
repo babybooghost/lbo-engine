@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // The floating development badge sits on top of the status strip.
+  devIndicators: false,
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

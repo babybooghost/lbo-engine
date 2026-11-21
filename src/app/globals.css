@@ -1,5 +1,5 @@
 /* Hallmark · shape: app screen · genre: modern-minimal · theme: custom (by request: terminal dark on zinc)
- * paper: oklch(0.141 0.005 286) · accent: oklch(0.74 0.14 252) · display: IBM Plex Sans · body: IBM Plex Sans
+ * paper: oklch(0.141 0.005 286) · accent: oklch(0.79 0.105 250) · display: IBM Plex Sans · body: IBM Plex Sans
  * nav: top bar with the deal name, headline returns and export · signature: the tie-out strip, the model's integrity checks always on screen · states: balanced, warning, failed, equity wiped out, exporting, export failed
  * axes: zinc-dark/plex/input-blue · posture: dense workbench · contrast: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V3 · weakest: V, a dark data tool is a familiar frame; the colour roles are taken from the banker's spreadsheet convention (blue = an input you may change) instead of a neon accent */
@@ -18,36 +18,36 @@
   --font-heading: var(--font-sans);
 
   /* Fixed type scale, ratio about 1.15, sized for dense tables. */
-  --text-2xs: 0.6875rem;
-  --text-2xs--line-height: 1rem;
-  --text-xs: 0.75rem;
-  --text-xs--line-height: 1.125rem;
-  --text-sm: 0.8125rem;
-  --text-sm--line-height: 1.25rem;
-  --text-base: 0.9375rem;
-  --text-base--line-height: 1.4rem;
-  --text-lg: 1.0625rem;
-  --text-lg--line-height: 1.5rem;
-  --text-xl: 1.25rem;
-  --text-xl--line-height: 1.625rem;
-  --text-2xl: 1.4375rem;
-  --text-2xl--line-height: 1.75rem;
+  --text-2xs: 0.75rem;
+  --text-2xs--line-height: 1.0625rem;
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.25rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.375rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.625rem;
+  --text-xl: 1.3125rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.625rem;
+  --text-2xl--line-height: 2rem;
 
   /* Surfaces */
   --color-ground: var(--color-zinc-950);
-  --color-panel: oklch(0.178 0.005 286);
-  --color-raised: oklch(0.225 0.006 286);
+  --color-panel: oklch(0.182 0.005 286);
+  --color-raised: oklch(0.232 0.006 286);
   --color-line: color-mix(in oklab, var(--color-zinc-800) 60%, transparent);
   --color-line-strong: var(--color-zinc-700);
 
   /* Ink */
-  --color-ink: var(--color-zinc-100);
+  --color-ink: oklch(0.925 0.004 286);
   --color-ink-muted: var(--color-zinc-400);
   --color-ink-faint: oklch(0.64 0.014 286);
 
   /* Roles. Blue marks a hardcoded input you can change, as in a banker's spreadsheet. */
-  --color-entry: oklch(0.74 0.14 252);
-  --color-entry-soft: color-mix(in oklab, oklch(0.74 0.14 252) 14%, transparent);
+  --color-entry: oklch(0.79 0.105 250);
+  --color-entry-soft: color-mix(in oklab, oklch(0.79 0.105 250) 13%, transparent);
   --color-pos: var(--color-emerald-400);
   --color-neg: oklch(0.68 0.2 17);
   --color-warn: var(--color-amber-400);
@@ -63,6 +63,10 @@
   --color-tranche-2: oklch(0.7 0.05 215);
   --color-tranche-3: oklch(0.54 0.055 215);
   --color-tranche-4: oklch(0.4 0.05 215);
+
+  /* Equity in the capital-structure bars: neutral, so it reads apart from the debt ramp. */
+  --color-equity-1: var(--color-zinc-300);
+  --color-equity-2: var(--color-zinc-500);
 
   --radius-sm: 0.1875rem;
   --radius-md: 0.25rem;

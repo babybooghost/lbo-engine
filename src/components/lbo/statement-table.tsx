@@ -44,7 +44,7 @@ export const StatementTable = memo(function StatementTable({
       <caption className="sr-only">{caption}</caption>
       <thead>
         <tr>
-          <th scope="col" className="h-8 min-w-40 px-3 text-left font-normal text-ink-faint sm:min-w-56">
+          <th scope="col" className="h-9 min-w-40 px-3.5 text-left font-normal text-ink-muted sm:min-w-60">
             {labelHeader}
           </th>
           {columns.map((c, i) => (
@@ -52,7 +52,7 @@ export const StatementTable = memo(function StatementTable({
               key={c}
               scope="col"
               className={cn(
-                "h-8 min-w-22 px-3 text-right font-medium text-ink-muted",
+                "h-9 min-w-24 px-3.5 text-right font-medium text-ink-muted",
                 highlight === i && "text-entry",
               )}
             >
@@ -69,7 +69,7 @@ export const StatementTable = memo(function StatementTable({
                 <th
                   scope="row"
                   colSpan={1}
-                  className="h-8 px-3 pt-2 text-left align-bottom text-xs font-semibold text-ink"
+                  className="h-10 px-3.5 pt-3 text-left align-bottom text-xs font-semibold text-ink"
                 >
                   {r.label}
                 </th>
@@ -84,10 +84,10 @@ export const StatementTable = memo(function StatementTable({
               <th
                 scope="row"
                 className={cn(
-                  "h-7 max-w-44 px-3 text-left font-normal sm:max-w-none sm:whitespace-nowrap",
+                  "h-8 max-w-44 px-3.5 text-left font-normal sm:max-w-none sm:whitespace-nowrap",
                   r.indent && "pl-6",
-                  total ? "border-t border-line-strong font-medium text-ink" : "text-ink-muted",
-                  memo_ && "text-ink-faint",
+                  total ? "border-t border-line-strong font-medium text-ink" : "text-ink/85",
+                  memo_ && "text-ink-muted",
                 )}
               >
                 {r.label}
@@ -96,7 +96,7 @@ export const StatementTable = memo(function StatementTable({
                 <td
                   key={i}
                   className={cn(
-                    "fig h-7 px-3 text-right whitespace-nowrap",
+                    "fig h-8 px-3.5 text-right whitespace-nowrap",
                     total ? "border-t border-line-strong font-medium text-ink" : "text-ink/90",
                     memo_ && "text-ink-muted",
                     highlight === i && "bg-entry-soft",

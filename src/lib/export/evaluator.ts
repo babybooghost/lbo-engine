@@ -221,6 +221,13 @@ export function evaluate(spec: WorkbookSpec, maxPasses = 400): Evaluation {
       }
       case "call": {
         if (n.name === "IF") return ev(n.args[0]) !== 0 ? ev(n.args[1]) : ev(n.args[2]);
+        if (n.name === "INDEX") {
+          // INDEX(row range, 1, column number): the only form the export emits.
+          const range = n.args[0];
+          if (range.t !== "range" || n.args.length !== 3 || ev(n.args[1]) !== 1) throw new Error("Unsupported INDEX form");
+          const cells = expand(range.from, range.to);
+          return get(range.sheet, cells[Math.round(ev(n.args[2])) - 1]);
+        }
         const flat: number[] = [];
         for (const arg of n.args) {
           if (arg.t === "range") for (const addr of expand(arg.from, arg.to)) flat.push(get(arg.sheet, addr));

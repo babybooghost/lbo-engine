@@ -23,6 +23,10 @@ const CASES: Record<string, Assumptions> = {
   "maturity wall and partial sweep": with_({ tlaMaturity: 3, tlbMaturity: 5, notesMaturity: 4, sweepPct: 0.5 }),
   "leverage adjustment and SOFR floor": with_({ leverageAdj: 0.75, sofrFloor: 0.04, minCash: 40 }),
   "revolver exhausted": with_({ revCommitment: 5, growth: [-0.4, -0.1, 0, 0, 0] }),
+  "paid-in-kind notes maturing inside the horizon": with_({ notesPikPct: 0.6, notesCoupon: 0.13, notesMaturity: 4 }),
+  "losses first, then sheltered profits": with_({ growth: [-0.25, 0.05, 0.3, 0.2, 0.1], cogsPct: [0.66, 0.6, 0.54, 0.52, 0.52], nol0: 12 }),
+  "downside scenario": with_({ scenario: 2 }),
+  "upside scenario with custom adjustments": with_({ scenario: 1, scenGrowth: [0, 0.035, -0.08], scenMargin: [0, 0.015, -0.03], scenRate: [0, -0.01, 0.02] }),
 };
 
 function expectedCells(spec: WorkbookSpec) {
@@ -67,13 +71,29 @@ describe("exported formulas reproduce the engine", () => {
   });
 });
 
+describe("every case in the library exports faithfully", () => {
+  it("reproduces the engine for each case, including the ones that end in distress", async () => {
+    const { CASES: LIBRARY } = await import("@/lib/lbo/cases");
+    for (const c of LIBRARY) {
+      const spec = buildWorkbookSpec(c.assumptions);
+      const ev = evaluate(spec);
+      expect(ev.converged, c.id).toBe(true);
+      for (const { key, expected } of expectedCells(spec)) {
+        const got = ev.values.get(key)!;
+        const scale = Math.max(1, Math.abs(expected));
+        expect(Math.abs(got - expected) / scale, `${c.id} ${key}: workbook ${got} vs engine ${expected}`).toBeLessThan(1e-8);
+      }
+    }
+  });
+});
+
 describe("an independent spreadsheet engine agrees", () => {
   it("matches HyperFormula once the interest loop is pinned", () => {
     // HyperFormula rejects circular references outright, so the six interest rows that close the
     // loop are pinned to the engine's values. Every other formula is then evaluated independently.
     const spec = buildWorkbookSpec(BASE_CASE);
     const mine = evaluate(spec);
-    const loop = new Set(["Interest expense", "Undrawn commitment fee", "Interest income on cash"]);
+    const loop = new Set(["Interest expense", "Undrawn commitment fee", "Interest income on cash", "Paid-in-kind interest added to principal"]);
     const sheets: Record<string, (string | number | null)[][]> = {};
     const compared: string[] = [];
     for (const s of spec.sheets) {
@@ -120,7 +140,7 @@ describe("formula hygiene", () => {
 
   it("uses real SUM, IF, MIN, MAX and IRR formulas", () => {
     const all = [...cellsOf(buildWorkbookSpec(BASE_CASE)).formulas.values()].map((f) => f.formula).join("\n");
-    for (const fn of ["SUM(", "IF(", "MIN(", "MAX(", "AVERAGE(", "IRR("]) expect(all).toContain(fn);
+    for (const fn of ["SUM(", "IF(", "MIN(", "MAX(", "AVERAGE(", "IRR(", "INDEX("]) expect(all).toContain(fn);
   });
 
   it("stores every assumption as an input cell, never inside a formula", () => {

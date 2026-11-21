@@ -19,14 +19,14 @@ export function Drawer({
   const [open, setOpen] = useState(defaultOpen);
   const id = useId();
   return (
-    <section className="rounded-lg border border-line bg-panel">
+    <section className="rounded-lg bg-panel">
       <h2>
         <button
           type="button"
           aria-expanded={open}
           aria-controls={id}
           onClick={() => setOpen((o) => !o)}
-          className="flex h-10 w-full items-center gap-2 rounded-lg px-3 text-left hover:bg-raised/60"
+          className="flex h-11 w-full items-center gap-2 rounded-lg px-3.5 text-left hover:bg-raised/60"
         >
           <motion.span
             aria-hidden
@@ -49,7 +49,7 @@ export function Drawer({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, transition: { duration: 0.08 } }}
             transition={{ duration: 0.18, ease: [0.25, 1, 0.5, 1] }}
-            className="space-y-3 border-t border-line px-3 pt-3 pb-3.5"
+            className="space-y-3.5 border-t border-line px-3.5 pt-3.5 pb-4"
           >
             {children}
           </motion.div>

@@ -8,7 +8,7 @@
  * Conventions: column A holds labels, B holds scalars and the closing balance, C to G hold years 1-5.
  * Formula cells contain no numeric constants other than the structural 0 and 1.
  */
-import { runModel } from "@/lib/lbo/engine";
+import { runModel, scenarioIndex } from "@/lib/lbo/engine";
 import { entryGrid, leverageAdjAxis, leverageGrid } from "@/lib/lbo/sensitivity";
 import type { Assumptions, Model, Period } from "@/lib/lbo/types";
 
@@ -280,6 +280,29 @@ export function buildWorkbookSpec(a: Assumptions, opts: { liveDataTables?: boole
     I.custom("year", "header", cells);
   }
 
+  I.section("Scenario");
+  I.input("scenario", "Active scenario (1 = base, 2 = upside, 3 = downside)", scenarioIndex(a) + 1, FMT.int);
+  I.custom(undefined, "header", {
+    A: { kind: "text", value: "Adjustment applied in every projection year" },
+    B: { kind: "text", value: "Active" },
+    C: { kind: "text", value: "Base" },
+    D: { kind: "text", value: "Upside" },
+    E: { kind: "text", value: "Downside" },
+  });
+  const scenRow = (key: "scenGrowth" | "scenMargin" | "scenRate", label: string) => {
+    const r = I.nextRow;
+    I.custom(key, "normal", {
+      A: { kind: "text", value: label },
+      B: { kind: "formula", f: () => `INDEX(C${r}:E${r},1,${I.ref("scenario", "B", { abs: true })})`, expected: a[key][scenarioIndex(a)], fmt: FMT.rate },
+      C: { kind: "input", value: a[key][0], fmt: FMT.rate },
+      D: { kind: "input", value: a[key][1], fmt: FMT.rate },
+      E: { kind: "input", value: a[key][2], fmt: FMT.rate },
+    });
+  };
+  scenRow("scenGrowth", "Added to revenue growth");
+  scenRow("scenMargin", "Added to EBITDA margin (taken out of cost of goods sold)");
+  scenRow("scenRate", "Added to SOFR");
+
   I.section("Transaction");
   I.input("ltmRevenue", "LTM revenue", a.ltmRevenue, FMT.money);
   I.input("ltmEbitda", "LTM EBITDA", a.ltmEbitda, FMT.money);
@@ -306,6 +329,7 @@ export function buildWorkbookSpec(a: Assumptions, opts: { liveDataTables?: boole
   I.input("notesTurns", "Senior subordinated notes (x EBITDA)", a.notesTurns, FMT.turns);
   I.input("notesCoupon", "Senior subordinated notes coupon (fixed)", a.notesCoupon, FMT.rate);
   I.input("notesMaturity", "Senior subordinated notes maturity (years)", a.notesMaturity, FMT.int);
+  I.input("notesPikPct", "Share of the notes coupon paid in kind", a.notesPikPct, FMT.pct);
   I.input("leverageAdj", "Leverage adjustment (turns, spread pro rata)", a.leverageAdj, FMT.turns);
   I.inputYears("sofr", "SOFR", a.sofr, FMT.rate);
   I.input("sofrFloor", "SOFR floor", a.sofrFloor, FMT.rate);
@@ -319,6 +343,7 @@ export function buildWorkbookSpec(a: Assumptions, opts: { liveDataTables?: boole
   I.inputYears("opexPct", "Operating expenses (% of revenue)", a.opexPct, FMT.rate);
   I.inputYears("capexPct", "Capital expenditure (% of revenue)", a.capexPct, FMT.rate);
   I.input("taxRate", "Tax rate", a.taxRate, FMT.pct);
+  I.input("nol0", "Tax losses brought forward at close", a.nol0, FMT.money);
   I.input("dso", "Receivable days", a.dso, FMT.int);
   I.input("dio", "Inventory days", a.dio, FMT.int);
   I.input("dpo", "Payable days", a.dpo, FMT.int);
@@ -442,11 +467,11 @@ export function buildWorkbookSpec(a: Assumptions, opts: { liveDataTables?: boole
   IS.title(`${a.dealName}: income statement`, "$ millions");
   IS.blank();
   IS.yearHeader("Fiscal year", "LTM");
-  IS.years("revenue", "Revenue", (c, p) => `${p}${IS.row("revenue")}*(1+${IS.inpY("growth", c)})`, {
+  IS.years("revenue", "Revenue", (c, p) => `${p}${IS.row("revenue")}*(1+${IS.inpY("growth", c)}+${IS.inp("scenGrowth")})`, {
     expected: py("revenue"),
     b: { kind: "formula", f: () => IS.inp("ltmRevenue"), expected: a.ltmRevenue },
   });
-  IS.years("cogs", "Cost of goods sold", (c) => `${IS.ref("revenue", c)}*${IS.inpY("cogsPct", c)}`, { expected: py("cogs") });
+  IS.years("cogs", "Cost of goods sold", (c) => `${IS.ref("revenue", c)}*(${IS.inpY("cogsPct", c)}-${IS.inp("scenMargin")})`, { expected: py("cogs") });
   IS.years("grossProfit", "Gross profit", (c) => `${IS.ref("revenue", c)}-${IS.ref("cogs", c)}`, { expected: py("grossProfit"), style: "total" });
   IS.years("opex", "Operating expenses", (c) => `${IS.ref("revenue", c)}*${IS.inpY("opexPct", c)}`, { expected: py("opex") });
   IS.years("ebitda", "EBITDA", (c) => `${IS.ref("grossProfit", c)}-${IS.ref("opex", c)}`, {
@@ -464,10 +489,11 @@ export function buildWorkbookSpec(a: Assumptions, opts: { liveDataTables?: boole
   IS.years("intNotes", "Interest: senior subordinated notes", (c) => IS.ref("intNotes", c, { sheet: "Debt" }), { expected: py("intNotes") });
   IS.years("cashInterest", "Cash interest expense", (c) => `SUM(${IS.ref("intRevolver", c)}:${IS.ref("intNotes", c)})`, { expected: py("cashInterest"), style: "total" });
   IS.years("feeAmort", "Amortisation of financing fees", (c) => IS.ref("feeAmort", c, { sheet: "Sched" }), { expected: py("feeAmort") });
+  IS.years("pikInterest", "Paid-in-kind interest on the notes (non-cash)", (c) => IS.ref("pik", c, { sheet: "Debt" }), { expected: py("pikInterest") });
   IS.years("intIncome", "Interest income on cash", (c) => IS.ref("intIncome", c, { sheet: "Debt" }), { expected: py("intIncome") });
-  IS.years("netInterest", "Net interest expense", (c) => `${IS.ref("cashInterest", c)}+${IS.ref("feeAmort", c)}-${IS.ref("intIncome", c)}`, { expected: py("netInterest"), style: "total" });
+  IS.years("netInterest", "Net interest expense", (c) => `${IS.ref("cashInterest", c)}+${IS.ref("feeAmort", c)}+${IS.ref("pikInterest", c)}-${IS.ref("intIncome", c)}`, { expected: py("netInterest"), style: "total" });
   IS.years("ebt", "Pre-tax income", (c) => `${IS.ref("ebit", c)}-${IS.ref("netInterest", c)}`, { expected: py("ebt"), style: "total" });
-  IS.years("taxes", "Taxes", (c) => `MAX(${IS.ref("ebt", c)},0)*${IS.inp("taxRate")}`, { expected: py("taxes") });
+  IS.years("taxes", "Taxes", (c) => `(MAX(${IS.ref("ebt", c)},0)-${IS.ref("nolUsed", c, { sheet: "Sched" })})*${IS.inp("taxRate")}`, { expected: py("taxes") });
   IS.years("netIncome", "Net income", (c) => `${IS.ref("ebt", c)}-${IS.ref("taxes", c)}`, { expected: py("netIncome"), style: "total" });
   IS.blank();
   IS.years("ebitdaMargin", "EBITDA margin", (c) => `${IS.ref("ebitda", c)}/${IS.ref("revenue", c)}`, {
@@ -512,6 +538,15 @@ export function buildWorkbookSpec(a: Assumptions, opts: { liveDataTables?: boole
     style: "total",
     b: { kind: "formula", f: () => SC.ref("finFees", "B", { sheet: "Transaction", abs: true }), expected: su.finFees },
   });
+  SC.section("Tax losses carried forward");
+  SC.years("nolBeg", "Opening tax losses", (_c, p) => `${p}${SC.row("nolEnd")}`, { expected: periods.slice(0, 5).map((p) => p.nol) });
+  SC.years("nolAdded", "Losses added", (c) => `MAX(-${SC.ref("ebt", c, { sheet: "IS" })},0)`, { expected: py("nolAdded") });
+  SC.years("nolUsed", "Losses used against taxable income", (c) => `MIN(${SC.ref("nolBeg", c)},MAX(${SC.ref("ebt", c, { sheet: "IS" })},0))`, { expected: py("nolUsed") });
+  SC.years("nolEnd", "Closing tax losses", (c) => `${SC.ref("nolBeg", c)}+${SC.ref("nolAdded", c)}-${SC.ref("nolUsed", c)}`, {
+    expected: py("nol"),
+    style: "total",
+    b: { kind: "formula", f: () => SC.inp("nol0"), expected: a.nol0 },
+  });
   SC.section("Net working capital");
   SC.years("ar", "Accounts receivable", (c) => `${SC.ref("revenue", c, { sheet: "IS" })}*${SC.inp("dso")}/${SC.inp("daysInYear")}`, {
     expected: py("ar"),
@@ -552,7 +587,7 @@ export function buildWorkbookSpec(a: Assumptions, opts: { liveDataTables?: boole
   DB.years("cashPre", "Cash available before revolver", (c) => `${DB.ref("begCash", c)}+${DB.ref("leveredFcf", c)}-${DB.ref("mandTotal", c)}-${DB.ref("minCash", c)}`, { expected: py("cashPreRevolver"), style: "total" });
   DB.years("excess", "Excess cash after revolver repayment", (c) => `MAX(${DB.ref("cashPre", c)},0)-${DB.ref("revRepay", c)}`, { expected: py("excessCash") });
   DB.years("sweepPool", "Cash available for optional sweep", (c) => `${DB.ref("excess", c)}*${DB.inp("sweepPct")}`, { expected: py("sweepPool") });
-  DB.years("baseRate", "SOFR after floor", (c) => `MAX(${DB.inpY("sofr", c)},${DB.inp("sofrFloor")})`, { expected: py("baseRate"), fmt: FMT.rate });
+  DB.years("baseRate", "SOFR after floor", (c) => `MAX(${DB.inpY("sofr", c)}+${DB.inp("scenRate")},${DB.inp("sofrFloor")})`, { expected: py("baseRate"), fmt: FMT.rate });
 
   DB.section("Revolving credit facility");
   DB.years("revBeg", "Opening balance", (_c, p) => `${p}${DB.row("revEnd")}`, { expected: periods.slice(0, 5).map((p) => p.revolver) });
@@ -597,13 +632,14 @@ export function buildWorkbookSpec(a: Assumptions, opts: { liveDataTables?: boole
 
   DB.section("Senior subordinated notes");
   DB.years("notesBeg", "Opening balance", (_c, p) => `${p}${DB.row("notesEnd")}`, { expected: periods.slice(0, 5).map((p) => p.notes) });
-  DB.years("notesRepay", "Repayment at maturity", (c) => `IF(${DB.ref("year", c)}>=${DB.inp("notesMaturity")},${DB.ref("notesBeg", c)},0)`, { expected: py("notesRepay") });
-  DB.years("notesEnd", "Closing balance", (c) => `${DB.ref("notesBeg", c)}-${DB.ref("notesRepay", c)}`, {
+  DB.years("pik", "Paid-in-kind interest added to principal", (c) => `${DB.inp("notesCoupon")}*${DB.inp("notesPikPct")}*${basis(DB.ref("notesBeg", c), DB.ref("notesEnd", c))}`, { expected: py("pikInterest") });
+  DB.years("notesRepay", "Repayment at maturity", (c) => `IF(${DB.ref("year", c)}>=${DB.inp("notesMaturity")},${DB.ref("notesBeg", c)}+${DB.ref("pik", c)},0)`, { expected: py("notesRepay") });
+  DB.years("notesEnd", "Closing balance", (c) => `${DB.ref("notesBeg", c)}+${DB.ref("pik", c)}-${DB.ref("notesRepay", c)}`, {
     expected: py("notes"),
     style: "total",
     b: { kind: "formula", f: () => DB.ref("notes", "B", { sheet: "Transaction", abs: true }), expected: su.notes },
   });
-  DB.years("intNotes", "Interest expense", (c) => `${DB.inp("notesCoupon")}*${basis(DB.ref("notesBeg", c), DB.ref("notesEnd", c))}`, { expected: py("intNotes") });
+  DB.years("intNotes", "Interest expense", (c) => `${DB.inp("notesCoupon")}*(1-${DB.inp("notesPikPct")})*${basis(DB.ref("notesBeg", c), DB.ref("notesEnd", c))}`, { expected: py("intNotes") });
 
   DB.section("Cash and credit statistics");
   DB.years("intIncome", "Interest income on cash", (c) => `${DB.inp("cashYield")}*${basis(DB.ref("begCash", c), DB.ref("endCash", c, { sheet: "CF" }))}`, { expected: py("intIncome") });
@@ -638,6 +674,7 @@ export function buildWorkbookSpec(a: Assumptions, opts: { liveDataTables?: boole
   CF.years("dep", "Depreciation", (c) => CF.ref("depreciation", c, { sheet: "IS" }), { expected: py("depreciation") });
   CF.years("amort", "Amortisation of intangibles", (c) => CF.ref("amortization", c, { sheet: "IS" }), { expected: py("amortization") });
   CF.years("feeAmort", "Amortisation of financing fees", (c) => CF.ref("feeAmort", c, { sheet: "IS" }), { expected: py("feeAmort") });
+  CF.years("pik", "Paid-in-kind interest", (c) => CF.ref("pikInterest", c, { sheet: "IS" }), { expected: py("pikInterest") });
   CF.years("dAr", "(Increase) / decrease in receivables", (c, p) => `${CF.ref("ar", p, { sheet: "Sched" })}-${CF.ref("ar", c, { sheet: "Sched" })}`, { expected: py("dAr", -1) });
   CF.years("dInv", "(Increase) / decrease in inventory", (c, p) => `${CF.ref("inventory", p, { sheet: "Sched" })}-${CF.ref("inventory", c, { sheet: "Sched" })}`, { expected: py("dInv", -1) });
   CF.years("dAp", "Increase / (decrease) in payables", (c, p) => `${CF.ref("ap", c, { sheet: "Sched" })}-${CF.ref("ap", p, { sheet: "Sched" })}`, { expected: py("dAp") });

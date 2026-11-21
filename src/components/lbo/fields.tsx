@@ -59,7 +59,7 @@ export function NumField({
   return (
     <span
       className={cn(
-        "inline-flex h-7 items-center rounded-md border border-line bg-ground/60 pr-1.5 hover:border-line-strong focus-within:border-entry focus-within:bg-entry-soft",
+        "inline-flex h-8 items-center rounded-md border border-transparent bg-raised/55 pr-2 hover:border-line-strong focus-within:border-entry focus-within:bg-entry-soft",
         "transition-[border-color,background-color] duration-(--dur-micro)",
         className,
       )}
@@ -89,7 +89,7 @@ export function NumField({
             setDraft(show(next, unit, digits));
           }
         }}
-        className="fig h-full w-full min-w-0 bg-transparent px-1.5 text-right text-xs text-entry outline-none"
+        className="fig h-full w-full min-w-0 bg-transparent px-2 text-right text-xs text-entry outline-none"
       />
       {suffix && s ? <span className="shrink-0 text-2xs text-ink-faint">{s}</span> : null}
     </span>
@@ -100,10 +100,10 @@ export function NumField({
 export function Field({ label, hint, ...props }: Omit<NumProps, "label"> & { label: string; hint?: string }) {
   const id = useId();
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_6.25rem] items-center gap-2">
-      <label htmlFor={id} className="min-w-0 text-xs leading-tight text-ink-muted">
+    <div className="grid grid-cols-[minmax(0,1fr)_7rem] items-center gap-3">
+      <label htmlFor={id} className="min-w-0 text-xs leading-snug text-ink">
         {label}
-        {hint ? <span className="block text-2xs text-ink-faint">{hint}</span> : null}
+        {hint ? <span className="block text-2xs text-ink-muted">{hint}</span> : null}
       </label>
       <NumField id={id} label={label} {...props} />
     </div>
@@ -154,7 +154,7 @@ export function YearRow({
 }) {
   return (
     <div className="space-y-1">
-      <div className="text-xs text-ink-muted">{label}</div>
+      <div className="text-xs text-ink">{label}</div>
       <div className="grid grid-cols-5 gap-1">
         {values.map((v, i) => (
           <NumField
@@ -177,7 +177,7 @@ export function YearRow({
 
 export function YearHeader({ unit }: { unit: string }) {
   return (
-    <div className="grid grid-cols-5 gap-1 text-right text-2xs text-ink-faint" aria-hidden>
+    <div className="grid grid-cols-5 gap-1 text-right text-2xs text-ink-muted" aria-hidden>
       {[1, 2, 3, 4, 5].map((y) => (
         <span key={y} className="pr-1.5">
           Yr {y}
@@ -202,10 +202,10 @@ export function Segmented<T extends string | number>({
 }) {
   return (
     <div className="space-y-1">
-      <div className="text-xs text-ink-muted" id={`seg-${label}`}>
+      <div className="text-xs text-ink" id={`seg-${label}`}>
         {label}
       </div>
-      <div role="radiogroup" aria-label={label} className="flex rounded-md border border-line bg-ground/60 p-0.5">
+      <div role="radiogroup" aria-label={label} className="flex rounded-md bg-raised/55 p-0.5">
         {options.map((o) => {
           const on = o.value === value;
           return (
@@ -216,7 +216,7 @@ export function Segmented<T extends string | number>({
               aria-checked={on}
               onClick={() => onChange(o.value)}
               className={cn(
-                "h-6 flex-1 rounded-sm px-2 text-xs transition-[background-color,color] duration-(--dur-micro)",
+                "h-7 flex-1 rounded-sm px-2 text-xs transition-[background-color,color] duration-(--dur-micro)",
                 on ? "bg-entry-soft text-entry" : "text-ink-muted hover:bg-raised hover:text-ink",
               )}
             >

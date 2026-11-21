@@ -28,6 +28,7 @@ export const BASE_CASE: Assumptions = {
   notesTurns: 1.5,
   notesCoupon: 0.095,
   notesMaturity: 8,
+  notesPikPct: 0,
   leverageAdj: 0,
   sofr: [0.043, 0.039, 0.036, 0.034, 0.033],
   sofrFloor: 0.005,
@@ -40,6 +41,7 @@ export const BASE_CASE: Assumptions = {
   opexPct: [0.25, 0.25, 0.2475, 0.2475, 0.245],
   capexPct: [0.035, 0.035, 0.035, 0.03, 0.03],
   taxRate: 0.25,
+  nol0: 0,
   dso: 50,
   dio: 70,
   dpo: 55,
@@ -63,4 +65,9 @@ export const BASE_CASE: Assumptions = {
   exitEbitdaWeight: 1,
   exitCostPct: 0.015,
   hurdleIrr: 0.2,
+
+  scenario: 0,
+  scenGrowth: [0, 0.02, -0.05],
+  scenMargin: [0, 0.01, -0.02],
+  scenRate: [0, -0.005, 0.01],
 };

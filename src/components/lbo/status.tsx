@@ -11,20 +11,20 @@ import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 /** A headline figure. It dips and recovers for an instant whenever its value changes. */
-function Figure({ label, value, tone, note }: { label: string; value: string; tone?: string; note?: string }) {
+function Figure({ label, value, tone, note, lead }: { label: string; value: string; tone?: string; note?: string; lead?: boolean }) {
   return (
-    <div className="min-w-0 py-2.5 lg:px-4 lg:first:pl-0">
+    <div className="min-w-0 py-3 lg:px-5 lg:first:pl-0">
       <div className="truncate text-xs text-ink-muted">{label}</div>
       <motion.div
         key={value}
         initial={{ opacity: 0.45 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.18 }}
-        className={cn("fig text-xl leading-7 whitespace-nowrap", tone ?? "text-ink")}
+        className={cn("fig whitespace-nowrap", lead ? "text-2xl" : "text-xl text-ink/90", tone ?? (lead ? "text-ink" : undefined))}
       >
         {value}
       </motion.div>
-      {note ? <div className="truncate text-2xs text-ink-faint">{note}</div> : null}
+      {note ? <div className="truncate text-2xs text-ink-muted">{note}</div> : null}
     </div>
   );
 }
@@ -33,11 +33,14 @@ export const Headline = memo(function Headline({ m }: { m: Model }) {
   const { exit, su, a } = m;
   const wiped = !Number.isFinite(exit.irr);
   // A return computed on a model that fails its own checks is not a result; say so instead of colouring it green.
-  const failing = m.checks.filter((c) => c.level === "fail").length;
+  // Credit profile and maturities describe risk in the deal; the others say whether the model itself holds together.
+  const INTEGRITY = ["su", "bs", "circ", "eq", "liq"];
+  const failing = m.checks.filter((c) => c.level === "fail" && INTEGRITY.includes(c.id)).length;
   const irrTone = wiped || exit.irr < 0 ? "text-neg" : failing ? "text-warn" : exit.irr >= a.hurdleIrr ? "text-pos" : "text-warn";
   return (
-    <div className="grid grid-cols-2 gap-x-4 divide-line border-b border-line bg-panel px-4 sm:grid-cols-3 lg:grid-cols-6 lg:gap-x-0 lg:divide-x">
+    <div className="grid grid-cols-2 gap-x-4 divide-line border-b border-line px-5 sm:grid-cols-3 lg:grid-cols-6 lg:gap-x-0 lg:divide-x">
       <Figure
+        lead
         label="Sponsor IRR"
         value={fmtPct(exit.irr)}
         tone={irrTone}
@@ -49,7 +52,7 @@ export const Headline = memo(function Headline({ m }: { m: Model }) {
               : `${exit.irr >= a.hurdleIrr ? "Clears" : "Under"} the ${fmtPct(a.hurdleIrr, 0)} hurdle`
         }
       />
-      <Figure label="MoIC" value={fmtMult(exit.moic, 2)} note={`Exit in year ${exit.year}`} />
+      <Figure lead label="MoIC" value={fmtMult(exit.moic, 2)} note={`Exit in year ${exit.year}`} />
       <Figure label="Enterprise value" value={fmtMoney(su.ev)} note={`${fmtMult(a.entryMultiple)} LTM EBITDA`} />
       <Figure
         label="Sponsor equity"

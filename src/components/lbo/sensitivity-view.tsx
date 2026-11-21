@@ -22,7 +22,7 @@ function heatStyle(t: number) {
 function Heatmap({ g, metric, pivot, span }: { g: Grid; metric: Metric; pivot: number; span: number }) {
   const show = (v: number) => (metric === "irr" ? fmtPct(v) : fmtMult(v, 2));
   return (
-    <figure className="min-w-0 rounded-lg border border-line bg-panel">
+    <figure className="min-w-0 rounded-lg bg-panel">
       <figcaption className="border-b border-line px-3 py-2">
         <div className="text-sm font-medium text-ink">{g.title}</div>
         <div className="text-xs text-ink-muted">

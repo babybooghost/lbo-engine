@@ -93,6 +93,7 @@ function openingPeriod(a: Assumptions, su: SourcesUses): Period {
   o.retainedEarnings = -su.txnFees;
   o.totalEquity = o.commonEquity + o.retainedEarnings;
   o.balanceCheck = o.totalAssets - o.totalLiabilities - o.totalEquity;
+  o.nol = a.nol0;
   o.leverage = a.ltmEbitda !== 0 ? o.totalDebt / a.ltmEbitda : 0;
   o.netLeverage = a.ltmEbitda !== 0 ? (o.totalDebt - o.cash) / a.ltmEbitda : 0;
   return o;
@@ -103,7 +104,8 @@ function emptyPeriod(): Period {
     year: 0,
     revenue: 0, cogs: 0, grossProfit: 0, opex: 0, ebitda: 0, depreciation: 0, amortization: 0, ebit: 0,
     intRevolver: 0, intCommitFee: 0, intTla: 0, intTlb: 0, intNotes: 0, cashInterest: 0, feeAmort: 0,
-    intIncome: 0, netInterest: 0, ebt: 0, taxes: 0, netIncome: 0,
+    pikInterest: 0, intIncome: 0, netInterest: 0, ebt: 0, taxes: 0, netIncome: 0,
+    nolAdded: 0, nolUsed: 0, nol: 0,
     dAr: 0, dInv: 0, dAp: 0, dAccrued: 0, dNwc: 0, cfo: 0, capex: 0, cfi: 0, fcff: 0, leveredFcf: 0,
     revDraw: 0, revRepay: 0, tlaMand: 0, tlaSweep: 0, tlbMand: 0, tlbSweep: 0, notesRepay: 0, cff: 0,
     netCashChange: 0, begCash: 0,
@@ -118,16 +120,22 @@ function emptyPeriod(): Period {
 
 /**
  * Projects one year. Interest is charged on average balances, and those balances depend on the
- * cash left after interest, so the year is solved as a bounded fixed-point iteration on the four
- * ending balances that move with cash: revolver, term loan A, term loan B and cash itself.
+ * cash left after interest, so the year is solved as a bounded fixed-point iteration on the ending
+ * balances that feed back into interest: revolver, term loan A, term loan B, cash, and the notes
+ * (which grow by their own paid-in-kind interest).
  */
+export function scenarioIndex(a: Assumptions) {
+  return Math.min(2, Math.max(0, Math.round(a.scenario)));
+}
+
 function projectYear(a: Assumptions, su: SourcesUses, prev: Period, t: number, cumCapexPrev: number) {
   const i = t - 1;
+  const s = scenarioIndex(a);
   const p: Period = { ...emptyPeriod(), year: t };
 
-  // Operations: nothing here depends on financing.
-  p.revenue = prev.revenue * (1 + a.growth[i]);
-  p.cogs = p.revenue * a.cogsPct[i];
+  // Operations: nothing here depends on financing. The active scenario shifts growth and margin.
+  p.revenue = prev.revenue * (1 + a.growth[i] + a.scenGrowth[s]);
+  p.cogs = p.revenue * (a.cogsPct[i] - a.scenMargin[s]);
   p.grossProfit = p.revenue - p.cogs;
   p.opex = p.revenue * a.opexPct[i];
   p.ebitda = p.grossProfit - p.opex;
@@ -154,19 +162,18 @@ function projectYear(a: Assumptions, su: SourcesUses, prev: Period, t: number, c
   p.fcff = p.ebit * (1 - a.taxRate) + p.depreciation + p.amortization - p.dNwc - p.capex;
 
   // Scheduled repayments depend only on opening balances and the maturity calendar.
-  p.baseRate = Math.max(a.sofr[i], a.sofrFloor);
+  p.baseRate = Math.max(a.sofr[i] + a.scenRate[s], a.sofrFloor);
   p.tlaMand = Math.min(prev.tla, t >= a.tlaMaturity ? prev.tla : su.tla * a.tlaAmortPct);
   p.tlbMand = Math.min(prev.tlb, t >= a.tlbMaturity ? prev.tlb : su.tlb * a.tlbAmortPct);
-  p.notesRepay = t >= a.notesMaturity ? prev.notes : 0;
-  p.notes = prev.notes - p.notesRepay;
   p.begCash = prev.cash;
-  const mandatory = p.tlaMand + p.tlbMand + p.notesRepay;
+  const notesDue = t >= a.notesMaturity;
   const availability = Math.max(a.revCommitment - prev.revolver, 0);
 
   const basis = (beg: number, end: number) => (a.circ ? (beg + end) / 2 : beg);
 
   // Fixed-point iteration. x holds the guess for the ending balances.
-  let x = { rev: prev.revolver, tla: prev.tla, tlb: prev.tlb, cash: prev.cash };
+  let x = { rev: prev.revolver, tla: prev.tla, tlb: prev.tlb, cash: prev.cash, notes: prev.notes };
+  let mandatory = 0;
   let residual = Infinity;
   let iterations = 0;
   let ok = true;
@@ -179,15 +186,22 @@ function projectYear(a: Assumptions, su: SourcesUses, prev: Period, t: number, c
     p.intCommitFee = a.revUndrawnFee * Math.max(a.revCommitment - revBal, 0);
     p.intTla = (p.baseRate + a.tlaSpread) * basis(prev.tla, x.tla);
     p.intTlb = (p.baseRate + a.tlbSpread) * basis(prev.tlb, x.tlb);
-    p.intNotes = a.notesCoupon * basis(prev.notes, p.notes);
+    const notesBal = basis(prev.notes, x.notes);
+    p.intNotes = a.notesCoupon * (1 - a.notesPikPct) * notesBal;
+    p.pikInterest = a.notesCoupon * a.notesPikPct * notesBal;
+    p.notesRepay = notesDue ? prev.notes + p.pikInterest : 0;
+    mandatory = p.tlaMand + p.tlbMand + p.notesRepay;
     p.cashInterest = p.intRevolver + p.intCommitFee + p.intTla + p.intTlb + p.intNotes;
     p.intIncome = a.cashYield * basis(prev.cash, x.cash);
-    p.netInterest = p.cashInterest + p.feeAmort - p.intIncome;
+    p.netInterest = p.cashInterest + p.pikInterest + p.feeAmort - p.intIncome;
     p.ebt = p.ebit - p.netInterest;
-    p.taxes = Math.max(p.ebt, 0) * a.taxRate;
+    // Losses are banked and shelter later profits before any tax is paid.
+    p.nolAdded = Math.max(-p.ebt, 0);
+    p.nolUsed = Math.min(prev.nol, Math.max(p.ebt, 0));
+    p.taxes = (Math.max(p.ebt, 0) - p.nolUsed) * a.taxRate;
     p.netIncome = p.ebt - p.taxes;
 
-    p.cfo = p.netIncome + p.depreciation + p.amortization + p.feeAmort - p.dNwc;
+    p.cfo = p.netIncome + p.depreciation + p.amortization + p.feeAmort + p.pikInterest - p.dNwc;
     p.leveredFcf = p.cfo + p.cfi;
 
     p.cashPreRevolver = prev.cash + p.leveredFcf - mandatory - a.minCash;
@@ -203,9 +217,10 @@ function projectYear(a: Assumptions, su: SourcesUses, prev: Period, t: number, c
       tla: prev.tla - p.tlaMand - p.tlaSweep,
       tlb: prev.tlb - p.tlbMand - p.tlbSweep,
       cash: prev.cash + p.leveredFcf - mandatory + p.revDraw - p.revRepay - p.tlaSweep - p.tlbSweep,
+      notes: prev.notes + p.pikInterest - p.notesRepay,
     };
 
-    if (![next.rev, next.tla, next.tlb, next.cash].every(Number.isFinite)) {
+    if (![next.rev, next.tla, next.tlb, next.cash, next.notes].every(Number.isFinite)) {
       ok = false;
       break;
     }
@@ -215,6 +230,7 @@ function projectYear(a: Assumptions, su: SourcesUses, prev: Period, t: number, c
       Math.abs(next.tla - x.tla),
       Math.abs(next.tlb - x.tlb),
       Math.abs(next.cash - x.cash),
+      Math.abs(next.notes - x.notes),
     );
 
     // Past the halfway mark, damp the update so an oscillating case still settles.
@@ -224,6 +240,7 @@ function projectYear(a: Assumptions, su: SourcesUses, prev: Period, t: number, c
       tla: x.tla + w * (next.tla - x.tla),
       tlb: x.tlb + w * (next.tlb - x.tlb),
       cash: x.cash + w * (next.cash - x.cash),
+      notes: x.notes + w * (next.notes - x.notes),
     };
 
     if (residual < TOLERANCE) break;
@@ -234,6 +251,8 @@ function projectYear(a: Assumptions, su: SourcesUses, prev: Period, t: number, c
   p.revolver = finite(x.rev);
   p.tla = finite(x.tla);
   p.tlb = finite(x.tlb);
+  p.notes = finite(prev.notes + p.pikInterest - p.notesRepay);
+  p.nol = prev.nol + p.nolAdded - p.nolUsed;
   p.cff = p.revDraw - p.revRepay - p.tlaMand - p.tlaSweep - p.tlbMand - p.tlbSweep - p.notesRepay;
   p.netCashChange = p.cfo + p.cfi + p.cff;
   p.cash = prev.cash + p.netCashChange;
@@ -348,11 +367,16 @@ function buildChecks(a: Assumptions, su: SourcesUses, periods: Period[], converg
   if (su.revolver > a.revCommitment + BALANCE_TOLERANCE) {
     add("liq", "Liquidity", "fail", "Revolver draw at close exceeds the commitment");
   } else if (short) {
+    const lowest = Math.min(...proj.map((p) => p.cash));
+    const dry = proj.find((p) => p.cash < 0);
+    const facility = a.revCommitment > 0 ? "Revolver exhausted" : "No revolver";
     add(
       "liq",
       "Liquidity",
-      "fail",
-      `Revolver exhausted in year ${short.year}; cash falls ${short.fundingShortfall.toFixed(1)} below the minimum`,
+      dry ? "fail" : "warn",
+      dry
+        ? `${facility}; cash runs out in year ${dry.year} and reaches ${lowest.toFixed(0)}`
+        : `${facility}; cash dips below the minimum in year ${short.year}, to ${lowest.toFixed(0)} at its lowest`,
     );
   } else {
     const peak = Math.max(...periods.map((p) => p.revolver));
