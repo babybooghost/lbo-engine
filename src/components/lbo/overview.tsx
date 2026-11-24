@@ -1,6 +1,7 @@
 "use client";
 
 import { memo } from "react";
+import { DISCLAIMER } from "@/lib/lbo/cases";
 import type { Model } from "@/lib/lbo/types";
 import { fmtMoney, fmtPct } from "@/lib/lbo/format";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -136,11 +137,14 @@ const FundingChart = memo(function FundingChart({ m }: { m: Model }) {
 /** The first screen: four pictures of the deal before any table. */
 export const Overview = memo(function Overview({ m }: { m: Model }) {
   return (
-    <div className="grid gap-3 p-3 xl:grid-cols-2">
-      <OperatingChart m={m} />
-      <CapitalChart m={m} card />
-      <Bridge m={m} />
-      <FundingChart m={m} />
+    <div className="p-3">
+      <div className="grid gap-3 xl:grid-cols-2">
+        <OperatingChart m={m} />
+        <CapitalChart m={m} card />
+        <Bridge m={m} />
+        <FundingChart m={m} />
+      </div>
+      <p className="mt-4 max-w-prose text-xs text-ink-muted">{DISCLAIMER}</p>
     </div>
   );
 });

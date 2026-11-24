@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { BASIS_LABEL, type Basis, type CaseStudy } from "@/lib/lbo/cases";
+import { BASIS_LABEL, DISCLAIMER, type Basis, type CaseStudy } from "@/lib/lbo/cases";
 import { cn } from "@/lib/utils";
 
 const BASIS_TONE: Record<Basis, string> = {
@@ -30,6 +30,7 @@ export const CaseNotes = memo(function CaseNotes({ study, edited }: { study: Cas
       <header className="space-y-1">
         <h2 className="text-base font-medium text-ink">{study.name}</h2>
         <p className="max-w-prose text-sm text-ink-muted">{study.summary}</p>
+        {study.kind === "filed" ? <p className="max-w-prose text-xs text-ink-muted">{DISCLAIMER}</p> : null}
         {edited ? (
           <p role="status" className="text-xs text-warn">
             Assumptions have been edited since this case was loaded, so the model no longer matches the figures below.

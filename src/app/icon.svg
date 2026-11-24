@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <title>LBO engine</title>
+  <rect width="32" height="32" rx="6" fill="#09090b"/>
+  <!-- Debt outstanding, falling year by year -->
+  <rect x="7" y="7" width="4.5" height="18" rx="1" fill="#c5d9df"/>
+  <rect x="13.75" y="12" width="4.5" height="13" rx="1" fill="#8fb0b9"/>
+  <rect x="20.5" y="17" width="4.5" height="8" rx="1" fill="#5f8590"/>
+</svg>

@@ -1,6 +1,10 @@
 import { BASE_CASE } from "./defaults";
 import type { Assumptions } from "./types";
 
+/** Shown once on the landing view and again beside any real deal's figures. */
+export const DISCLAIMER =
+  "A modelling exercise, not investment advice. Figures for real companies come from public filings and press reports, cited line by line under Case notes, combined with modelling assumptions. Nothing here is a forecast or a recommendation.";
+
 /** How a figure in a case study was arrived at. */
 export type Basis = "filed" | "derived" | "press" | "assumed";
 
